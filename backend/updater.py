@@ -2,8 +2,8 @@ import re
 from pathlib import Path
 import requests
 
-VERSION = "1.0.0"
-REPO = "Zawaaka/VT-Auditor"
+VERSION = "1.1.0"
+REPO = "Zawaaka/Kiba"
 
 
 def _num(v):
