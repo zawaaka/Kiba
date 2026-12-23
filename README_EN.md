@@ -9,7 +9,7 @@
     <a href="#features">Features</a> •
     <a href="#screenshots">Screenshots</a> •
     <a href="#usage--build">Usage</a> •
-    <a href="(https://boosty.to/zawaka/donate)">Support</a>
+    <a href="https://boosty.to/zawaka/donate">Support</a>
   </p>
 </div>
 
