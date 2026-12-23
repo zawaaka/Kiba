@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Kiba</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header class="pywebview-drag-region">
+  <svg viewBox="0 0 16 16"><path d="M8 1l6 2v5c0 3.5-3 6-6 7-3-1-6-3.500-6-7V3z"/></svg><b>KIBA</b><code>v1.0</code>
+  <code id="pool"></code>
+  <div><button data-win="min">—</button><button data-win="max">□</button><button data-win="close">✕</button></div>
+</header>
+<nav>
+  <button data-tab="scan" class="on">◎ Сканер</button>
+  <button data-tab="live">∿ Live-аудит<i class="pulse"></i></button>
+  <button data-tab="report">▤ Карантин<em id="qcount">0</em></button>
+  <button data-tab="settings">⚙ Настройки</button>
+  <span></span>
+  <pre id="telemetry"></pre>
+  <button id="update">↻ Обновление<i id="updot" hidden></i></button>
+  <button id="donate">♡ Поддержать</button>
+</nav>
+<main>
+  <section id="scan" class="on">
+    <div class="bar"><input id="folder" placeholder="Папка с играми или софтом"><button id="pick">Выбрать</button><button id="installer">Инсталлятор</button><button id="start" class="accent">Сканировать</button></div>
+    <div class="progress"><div id="fill"></div></div>
+    <div class="meta"><p id="status">Выберите папку и запустите сканирование</p><code id="eta"></code></div>
+    <div class="bar"><div id="filters" class="filters"></div><input id="search" placeholder="Поиск по имени или пути"></div>
+    <div id="hero"><h2>Перетащите папку или файл сюда</h2><div class="bar"><button data-click="pick" class="accent">Выбрать папку</button><button data-click="installer">Проверить инсталлятор</button></div><p>WinTrust, PE-Xray, эвристика скриптов, VirusTotal</p></div>
+    <div class="split"><div id="list" class="list"></div><aside id="detail"></aside></div>
+  </section>
+  <section id="live">
+    <div class="bar"><button id="live-start" class="accent">Запустить аудит системы</button><code id="live-count"></code></div>
+    <div class="progress"><div id="live-fill"></div></div>
+    <div class="meta"><p id="live-status">Проверяются процессы, автозагрузка и задачи Планировщика</p><code id="live-eta"></code></div>
+    <div class="bar"><div id="live-filters" class="filters"></div><input id="live-search" placeholder="Поиск по имени или пути"></div>
+    <div class="split"><div id="live-list" class="list"></div><aside id="live-detail"></aside></div>
+  </section>
+  <section id="report"><h2>Отчёт</h2><p id="summary"></p><button id="export">Сохранить CSV</button><h2>Карантин</h2><div id="quar"></div></section>
+  <section id="settings">
+    <h2>Настройки</h2>
+    <label>API-ключи VirusTotal, по одному в строке<textarea id="keys" rows="4"></textarea></label>
+    <label>Пауза между запросами одного ключа, сек (не меньше 15)<input id="delay" type="number" min="15" step="0.5"></label>
+    <label>Доверенные издатели (точное имя CN)<textarea id="whitelist" rows="9"></textarea></label>
+    <fieldset><legend>ИИ-инспектор (OpenAI-совместимый API)</legend>
+      <label>API Base URL<input id="api_base" placeholder="https://api.groq.com/openai/v1"></label>
+      <label><span>API-ключ (<a href="https://console.groq.com/keys" target="_blank" rel="noopener">получить в Groq</a>), для localhost не обязателен</span><input id="groq_key" type="password" autocomplete="off"></label>
+      <label>Модель<input id="groq_model" list="models" placeholder="openai/gpt-oss-120b"></label>
+      <datalist id="models"><option>openai/gpt-oss-120b</option><option>openai/gpt-oss-20b</option></datalist>
+      <small>ИИ-анализ отправляет на указанный адрес ключ, имя и путь файла, сведения о нём и до 4 КБ содержимого.</small>
+    </fieldset>
+    <fieldset><legend>Контекстное меню Проводника</legend>
+      <p id="ctx-state"></p>
+      <button id="ctx">Добавить в контекстное меню Windows</button>
+    </fieldset>
+    <button id="save" class="accent">Сохранить</button>
+  </section>
+</main>
+<dialog id="modal"><div id="body"></div><form method="dialog"><button>Закрыть</button></form></dialog>
+<div id="toast"></div>
+<script src="app.js"></script>
+</body></html>
