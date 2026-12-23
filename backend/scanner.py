@@ -1,4 +1,5 @@
 import csv, hashlib, os, re, shutil, threading
+from concurrent.futures import ThreadPoolExecutor
 from fnmatch import fnmatch
 from pathlib import Path
 from . import ai_inspector, installer_unpacker, pe_xray, win_trust
@@ -11,6 +12,11 @@ SCAN_EXTS = TEXT_EXTS | {".lnk", ".asar"}
 EXTS = SCAN_EXTS | {".exe", ".dll", ".sys", ".scr", ".msi", ".asi", ".jar", ".ocx", ".cpl", ".com",
                     ".vbe", ".jse", ".wsf", ".wsh", ".hta"}
 INNER = "[Внутри инсталлятора]"
+# крупные медиа и текстуры отсеиваются по метаданным, без open()
+MEDIA_EXTS = {".mp4", ".bik", ".bk2", ".webm", ".mkv", ".avi", ".ogg", ".wem", ".wav", ".mp3", ".flac",
+              ".dds", ".tga", ".png", ".jpg", ".uasset", ".ubulk", ".cas", ".sb", ".toc"}
+MEDIA_LIMIT = 150 * (1 << 20)
+WORKERS = 8
 SCAN_LIMIT = 5 * (1 << 20)
 ENGINE_FILES = ("rmmz_*.js", "rpg_*.js", "pixi*.js")  # ядро RPG Maker и Pixi
 NO_EVAL_EXTS = {".js", ".py", ".rpy", ".lua", ".rb"}  # здесь eval( — обычный код
@@ -20,7 +26,7 @@ PS_ENCODED_LNK = re.compile(r"powershell(?:\.exe)?[\s\S]{0,600}?-(?:e|en|enc)[ \
 def sha256(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
-        while chunk := f.read(1 << 20):
+        while chunk := f.read(4 << 20):
             h.update(chunk)
     return h.hexdigest()
 
@@ -124,25 +130,53 @@ class Scanner:
             note = str(e)
         self._apply(rows, verdict, ratio, note)
 
+    def _walk(self, folder):
+        """Обход через scandir: (путь, нужна ли проверка MZ)."""
+        data, stack = os.path.normcase(str(DATA)), [os.path.normpath(folder)]
+        if DATA in (Path(folder), *Path(folder).parents):
+            return
+        while stack and not self.stop.is_set():
+            root = stack.pop()
+            self._progress("Поиск файлов", 0, 0, os.path.basename(root))
+            try:
+                with os.scandir(root) as it:
+                    entries = list(it)
+            except OSError:
+                continue
+            dirs = []
+            for e in entries:
+                try:
+                    if e.is_dir():
+                        if not e.is_symlink() and os.path.normcase(e.path) != data:
+                            dirs.append(e.path)
+                        continue
+                    ext = os.path.splitext(e.name)[1].lower()
+                    if ext in MEDIA_EXTS and e.stat().st_size > MEDIA_LIMIT:
+                        continue
+                except OSError:
+                    pass  # ошибку учтёт проверка MZ
+                    ext = ""
+                yield e.path, ext not in EXTS
+            stack.extend(reversed(dirs))
+
+    def _sniff(self, item):
+        path, check = item
+        if not check or self.stop.is_set():
+            return path, not check, 0
+        try:
+            return path, has_mz(path), 0
+        except OSError:
+            return path, False, 1
+
     def _collect(self, folder):
         if os.path.isfile(folder):
             return [folder], 0
         paths, skipped = [], 0
-        for root, _, files in os.walk(folder, onerror=lambda e: None):
-            if self.stop.is_set():
-                break
-            if DATA in (Path(root), *Path(root).parents):
-                continue
-            self._progress("Поиск файлов", 0, 0, os.path.basename(root))
-            for name in files:
-                if self.stop.is_set():
-                    break
-                path = os.path.join(root, name)
-                try:
-                    if os.path.splitext(name)[1].lower() in EXTS or has_mz(path):
-                        paths.append(path)
-                except OSError:
-                    skipped += 1
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            for path, take, failed in pool.map(self._sniff, self._walk(folder)):
+                skipped += failed
+                if take:
+                    paths.append(path)
         return paths, skipped
 
     def _scan(self, folder):
@@ -171,38 +205,50 @@ class Scanner:
                 if not removed:
                     self.status["message"] += f". Не удалось удалить временную папку {work}"
 
+    def _inspect_file(self, path, whitelist):
+        info = {"sha": "", "sign": "unknown", "publisher": "", "error": "", "trusted": False, "need_vt": False, "hint": None}
+        if self.stop.is_set():
+            return info
+        try:
+            info["sha"] = sha256(path)
+            info["sign"], info["publisher"] = win_trust.verify(path)
+        except OSError as e:
+            info["error"] = f"Не удалось прочитать: {e.strerror}"
+        if not info["sha"]:
+            return info
+        info["trusted"] = bool(trusted(info["sign"], info["publisher"], whitelist))
+        if not info["trusted"]:
+            ext = os.path.splitext(path)[1].lower()
+            try:
+                info["need_vt"] = ext not in TEXT_EXTS or has_mz(path)
+                info["hint"] = local_check(path) if ext in SCAN_EXTS else None
+            except OSError:
+                info["need_vt"] = True
+        return info
+
     def _process(self, paths, skipped, notice=""):
         whitelist, groups = self.db.settings()["whitelist"], {}
-        for i, path in enumerate(paths):
-            if self.stop.is_set():
-                break
-            self._progress("Хэши и подписи", i, len(paths), os.path.basename(path))
-            row = {"id": len(self.rows), "path": path, "name": os.path.basename(path), "source": self.sources.get(path, ""), "sha": "", "sign": "unknown",
-                   "publisher": "", "verdict": "unchecked", "ratio": "", "note": "Ожидает VirusTotal", "xray": "", "inner": self.sources.get(path) == INNER}
-            self.rows.append(row)
-            try:
-                row["sha"] = sha256(path)
-                row["sign"], row["publisher"] = win_trust.verify(path)
-            except OSError as e:
-                row["note"] = f"Не удалось прочитать: {e.strerror}"
-            sha = row["sha"]
-            if sha and trusted(row["sign"], row["publisher"], whitelist):
-                row.update(verdict="clean", note="Чисто (Подпись)")
-            elif sha:
-                groups.setdefault(sha, []).append(row)
-                ext = os.path.splitext(path)[1].lower()
-                try:
-                    if ext not in TEXT_EXTS or has_mz(path):
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            results = pool.map(lambda p: self._inspect_file(p, whitelist), paths)
+            for i, (path, info) in enumerate(zip(paths, results)):
+                if self.stop.is_set():
+                    break
+                self._progress("Хэши и подписи", i, len(paths), os.path.basename(path))
+                row = {"id": len(self.rows), "path": path, "name": os.path.basename(path), "source": self.sources.get(path, ""), "sha": info["sha"], "sign": info["sign"],
+                       "publisher": info["publisher"], "verdict": "unchecked", "ratio": "", "note": info["error"] or "Ожидает VirusTotal", "xray": "", "inner": self.sources.get(path) == INNER}
+                self.rows.append(row)
+                sha, hint = row["sha"], info["hint"]
+                if info["trusted"]:
+                    row.update(verdict="clean", note="Чисто (Подпись)")
+                elif sha:
+                    groups.setdefault(sha, []).append(row)
+                    if info["need_vt"]:
                         self.need_vt.add(sha)
-                    hint = local_check(path) if ext in SCAN_EXTS else None
-                except OSError:
-                    hint = None
-                    self.need_vt.add(sha)
-                if hint and RANK[hint[0]] > RANK.get(self.hints.get(sha, ("",))[0], 0):
-                    self.hints[sha] = hint
-                if sha in self.hints:
-                    row.update(verdict=self.hints[sha][0], note=f"Локально: {self.hints[sha][1]}")
-            self._push(row)
+                    if hint and RANK[hint[0]] > RANK.get(self.hints.get(sha, ("",))[0], 0):
+                        self.hints[sha] = hint
+                    if sha in self.hints:
+                        row.update(verdict=self.hints[sha][0], note=f"Локально: {self.hints[sha][1]}")
+                self._push(row)
         client = self._client()
         for i, rows in enumerate(groups.values()):
             if self.stop.is_set():
@@ -230,14 +276,14 @@ class Scanner:
         except OSError:
             self._progress("idle", 1, 1, "Файл недоступен")
 
-    def ai_inspect(self, row_id):
+    def ai_inspect(self, row_id, lang="ru"):
         if not 0 <= row_id < len(self.rows):
-            return {"ok": False, "text": "Файл не найден, повторите сканирование"}
+            return {"ok": False, "text": "File not found, scan again" if lang == "en" else "Файл не найден, повторите сканирование"}
         row, s = self.rows[row_id], self.db.settings()
         vt = self.db.get_vt(row["sha"]) if row["sha"] else None
         if row.get("xray"):  # ИИ получает энтропию и WinAPI вместе с пометкой
             row = {**row, "note": " | ".join(filter(None, [row["note"], row["xray"]]))}
-        return ai_inspector.inspect(row, vt, s["groq_key"], s["groq_model"], TEXT_EXTS)
+        return ai_inspector.inspect(row, vt, s["groq_key"], s["groq_model"], TEXT_EXTS, lang=lang)
 
     def quarantine(self, row):
         src = Path(row["path"])

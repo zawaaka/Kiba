@@ -34,6 +34,25 @@ class Api:
             self._window.restore() if self._max else self._window.maximize()
             self._max = not self._max
 
+    def start_drag(self):
+        """Системное перетаскивание безрамочного окна за заголовок."""
+        if os.name != "nt" or not self._window or not self._window.native:
+            return
+        from System import Action  # pythonnet, ставится вместе с pywebview
+        form = self._window.native
+        user32 = ctypes.windll.user32
+        hwnd = wintypes.HWND(form.Handle.ToInt64())
+
+        def move():
+            # кнопку могли отпустить, пока шёл вызов из JS (учитываем мышь для левшей)
+            button = 0x02 if user32.GetSystemMetrics(23) else 0x01
+            if user32.GetAsyncKeyState(button) & 0x8000:
+                user32.ReleaseCapture()
+                user32.SendMessageW(hwnd, 0x00A1, 2, 0)  # WM_NCLBUTTONDOWN, HTCAPTION
+
+        # захват мыши принадлежит потоку окна, а JS-API работает в другом потоке
+        form.BeginInvoke(Action(move))
+
     def open_donate(self):
         webbrowser.open(DONATE)
 
@@ -128,8 +147,8 @@ class Api:
         except (OSError, ValueError) as e:
             return str(e)
 
-    def ai(self, row_id, live=False):
-        return (self._live if live else self._scan).ai_inspect(row_id)
+    def ai(self, row_id, live=False, lang="ru"):
+        return (self._live if live else self._scan).ai_inspect(row_id, "en" if lang == "en" else "ru")
 
     def quarantined(self):
         return [r[0] for r in self._db.run("SELECT path FROM quarantine")]
@@ -214,7 +233,7 @@ if __name__ == "__main__":
     api._window.events.shown += lambda: enable_resize(api._window)
     # подписка только после загрузки: при загрузке pywebview сбрасывает обработчики DOM
     api._window.events.loaded += bind_drop
-    webview.start()
+    webview.start(private_mode=False)  # иначе выбор языка в localStorage не сохраняется
     api._scan.stop.set()  # даём удалить временную папку инсталлятора
     if api._scan.thread:
         api._scan.thread.join(15)

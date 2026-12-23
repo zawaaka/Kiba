@@ -1,7 +1,20 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const NAMES = { all: "Все", threat: "Угрозы", crack: "Кряки", clean: "Чисто", notfound: "Не найдено в VT", suspicious: "Подозрительно", unchecked: "Не проверено" };
-const SIGN = { valid: "Подпись валидна", none: "Без подписи", bad: "Подпись повреждена или недоверенная", unknown: "Подпись не проверена" };
+const I18N = {
+  ru: {scanner:'◎ Сканер',live:'∿ Live-аудит',quarNav:'▤ Карантин',settingsNav:'⚙ Настройки',update:'↻ Обновление',donate:'♡ Поддержать',folder:'Папка с играми или софтом',pick:'Выбрать',installer:'Инсталлятор',scan:'Сканировать',stop:'Остановить',status:'Выберите папку и запустите сканирование',search:'Поиск по имени или пути',drop:'Перетащите папку или файл сюда',pickFolder:'Выбрать папку',checkInstaller:'Проверить инсталлятор',engines:'WinTrust, PE-Xray, эвристика скриптов, VirusTotal',audit:'Запустить аудит системы',liveStatus:'Проверяются процессы, автозагрузка и задачи Планировщика',report:'Отчёт',csv:'Сохранить CSV',quar:'Карантин',settings:'Настройки',keys:'API-ключи VirusTotal, по одному в строке',delay:'Пауза между запросами одного ключа, сек (не меньше 15)',publishers:'Доверенные издатели (точное имя CN)',aiLegend:'ИИ-инспектор (OpenAI-совместимый API)',keyA:'API-ключ',keyLink:'получить в Groq',keyB:', для localhost не обязателен',model:'Модель',privacy:'ИИ-анализ отправляет на указанный адрес ключ, имя и путь файла, сведения о нём и до 4 КБ содержимого.',ctxLegend:'Контекстное меню Проводника',ctxAdd:'Добавить в контекстное меню Windows',ctxRemove:'Удалить из контекстного меню',ctx_on:'Статус: включено',ctx_off:'Статус: выключено',ctx_stale:'Статус: прописан старый путь, добавьте заново',save:'Сохранить',close:'Закрыть',all:'Все',threat:'Угрозы',crack:'Кряки',clean:'Чисто',notfound:'Не найдено в VT',suspicious:'Подозрительно',unchecked:'Не проверено',valid:'Подпись валидна',none:'Без подписи',bad:'Подпись повреждена или недоверенная',unknown:'Подпись не проверена',first400:'Показаны первые 400 из {n}. Уточните поиск.',select:'Выберите файл в списке, чтобы увидеть детали',path:'Путь',copy:'Копировать',entropy:'Энтропия {n} из 8.0',analyzing:'Анализирую…',runAi:'Запустить ИИ-анализ',vt:'Отчёт VT',explorer:'Открыть в папке',force:'Перепроверить',toQuar:'В карантин',aiBusy:'ИИ анализирует файл…',aiFail:'Не удалось выполнить ИИ-разбор',restore:'Восстановить',quarEmpty:'Карантин пуст',noPath:'Не удалось получить путь к файлу',wait:'Дождитесь конца текущей проверки',badFolder:'Укажите существующую папку и дождитесь конца Live-аудита',waitScan:'Дождитесь конца сканирования',counts:'Всего объектов: {t}, отсеяно по подписям: {s}, отправлено в VT: {v}',of:'из',download:'Скачать .exe',downloading:'Скачивание…',copyLink:'Копировать ссылку',open:'Открыть в браузере',copied:'Скопировано',qr:'QR-код'},
+  en: {scanner:'◎ Scanner',live:'∿ Live audit',quarNav:'▤ Quarantine',settingsNav:'⚙ Settings',update:'↻ Update',donate:'♡ Donate',folder:'Folder with games or software',pick:'Browse',installer:'Installer',scan:'Scan',stop:'Stop',status:'Choose a folder and start a scan',search:'Search by name or path',drop:'Drop a folder or file here',pickFolder:'Choose folder',checkInstaller:'Check an installer',engines:'WinTrust, PE-Xray, script heuristics, VirusTotal',audit:'Run system audit',liveStatus:'Checks processes, autorun and Task Scheduler jobs',report:'Report',csv:'Save CSV',quar:'Quarantine',settings:'Settings',keys:'VirusTotal API keys, one per line',delay:'Delay between requests per key, sec (at least 15)',publishers:'Trusted publishers (exact CN)',aiLegend:'AI inspector (OpenAI-compatible API)',keyA:'API key',keyLink:'get one at Groq',keyB:', optional for localhost',model:'Model',privacy:'AI analysis sends your key, the file name and path, file details and up to 4 KB of content to this address.',ctxLegend:'Explorer context menu',ctxAdd:'Add to Windows context menu',ctxRemove:'Remove from context menu',ctx_on:'Status: enabled',ctx_off:'Status: disabled',ctx_stale:'Status: old path registered, add it again',save:'Save',close:'Close',all:'All',threat:'Threats',crack:'Cracks',clean:'Clean',notfound:'Not found on VT',suspicious:'Suspicious',unchecked:'Unchecked',valid:'Valid signature',none:'Unsigned',bad:'Broken or untrusted signature',unknown:'Signature not checked',first400:'Showing the first 400 of {n}. Narrow your search.',select:'Select a file to see details',path:'Path',copy:'Copy',entropy:'Entropy {n} of 8.0',analyzing:'Analyzing…',runAi:'Run AI analysis',vt:'VT report',explorer:'Show in folder',force:'Recheck',toQuar:'Quarantine',aiBusy:'AI is analyzing the file…',aiFail:'AI analysis failed',restore:'Restore',quarEmpty:'Quarantine is empty',noPath:'Could not get the file path',wait:'Wait for the current check to finish',badFolder:'Choose an existing folder and wait for the Live audit to finish',waitScan:'Wait for the scan to finish',counts:'Total objects: {t}, skipped by signature: {s}, sent to VT: {v}',of:'of',download:'Download .exe',downloading:'Downloading…',copyLink:'Copy link',open:'Open in browser',copied:'Copied',qr:'QR code'}
+};
+const BACKEND_EN = [['Нечего восстанавливать или файл уже существует', 'Nothing to restore or the file already exists'], ['Файл изменился, запустите сканирование заново', 'File changed, scan again'], ['Не удалось удалить временную папку', 'Could not delete the temp folder'], ['Закодированная команда PowerShell', 'Encoded PowerShell command'], ['Файл изменился после сканирования', 'File changed after the scan'], ['Не удалось разобрать инсталлятор', 'Could not unpack the installer'], ['Не проверены источники: ', 'Sources not checked: '], ['Нет рабочего API-ключа', 'No working API key'], ['[Внутри инсталлятора]', '[Inside installer]'], ['Копия уже в карантине', 'A copy is already in quarantine'], ['Не удалось прочитать', 'Could not read'], ['Ожидает VirusTotal', 'Waiting for VirusTotal'], ['Проверка завершена', 'Check complete'], ['Чисто (Подпись)', 'Clean (signature)'], ['Файл недоступен', 'File unavailable'], ['Хэши и подписи', 'Hashes and signatures'], ['Не прочитано: ', 'Unreadable: '], ['Поиск файлов', 'Searching files'], ['Остановлено', 'Stopped'], ['Распаковка', 'Unpacking'], ['Локально: ', 'Local: '], ['Файлов: ', 'Files: '], ['Готово', 'Done']];
+BACKEND_EN.push(...[['Пункт удалён из контекстного меню', 'Removed from the context menu'], ['Ошибка: записи в реестре не сохранились', 'Error: registry entries were not saved'], ['Пункт добавлен в контекстное меню. В Windows 11 пункт отображается в меню «Показать дополнительные параметры» (или Shift + ПКМ)', 'Added to the context menu. In Windows 11 it is under “Show more options” (or Shift + right-click)'], ['Не удалось изменить реестр', 'Could not change the registry'], ['Временный файл из инсталлятора: доступен только отчёт VT', 'Temporary installer file: only the VT report is available'], ['Дождитесь конца сканирования', 'Wait for the scan to finish'], ['Перемещено в карантин', 'Moved to quarantine'], ['Восстановлено', 'Restored'], ['Отчёт сохранён: ', 'Report saved: '], ['Настройки сохранены', 'Settings saved'], ['Ошибка: ', 'Error: '], ['Скачано: ', 'Downloaded: ']]);
+BACKEND_EN.sort((a, b) => b[0].length - a[0].length); // длинные фразы первыми
+let lang;
+try { lang = localStorage.getItem("lang"); } catch {}
+if (!I18N[lang]) lang = /^ru\b/i.test(navigator.language) ? "ru" : "en";
+const currentLang = () => lang;
+const t = (k, p = {}) => I18N[lang][k].replace(/\{(\w)\}/g, (m, n) => p[n]);
+// перевод сообщений бэкенда; неизвестный текст остаётся как есть
+const tr = s => lang === "ru" ? String(s ?? "") : BACKEND_EN.reduce((x, [ru, en]) => x.replaceAll(ru, en), String(s ?? ""));
+const VERDICTS = ["all", "threat", "crack", "clean", "notfound", "suspicious", "unchecked"];
 let api, ai = {}, noticed = "";
 const blank = () => ({ rows: [], since: 0, filter: "all" });
 const views = { s: blank(), l: blank() }; // s: сканер, l: Live-аудит
@@ -11,7 +24,7 @@ const md = s => fmt(esc(s)); // сначала экранирование
 
 function toast(text) {
   if (!text) return;
-  $("toast").textContent = text;
+  $("toast").textContent = tr(text);
   $("toast").classList.add("on");
   clearTimeout(toast.t);
   toast.t = setTimeout(() => $("toast").classList.remove("on"), 4000);
@@ -21,39 +34,39 @@ const sel = {}, t0 = {};
 const svg = (cls, d) => `<svg class="${cls}" viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
 const COPY_ICONS = svg("i-copy", "M5.5 5.5h8v8h-8zM10.500 5.500v-3h-8v8h3") + svg("i-check", "M3 8.500l3.500 3.500L13 4.500");
 const AI_ICON = svg("i-ai", "M7 2l1.500 4.500L13 8l-4.500 1.500L7 14l-1.500-4.500L1 8l4.500-1.500zM13 1v4M11 3h4");
-const copy = (label, v) => v ? `<div class="card"><small>${label}</small><code>${esc(v)}</code><button class="mini" data-copy="${esc(v)}" title="Копировать" aria-label="Копировать: ${label}">${COPY_ICONS}</button></div>` : "";
+const copy = (label, v) => v ? `<div class="card"><small>${label}</small><code>${esc(v)}</code><button class="mini" data-copy="${esc(v)}" title="${t("copy")}" aria-label="${t("copy")}: ${label}">${COPY_ICONS}</button></div>` : "";
 const entropy = r => (/(?:энтропи|entropy)\D*([0-8](?:[.,]\d+)?)/i.exec(r.xray || "") || [])[1]?.replace(",", ".");
 
 function render(v = "s") {
   const { rows, filter } = views[v], [filtersId, listId] = IDS[v];
   const all = rows.filter(Boolean), q = $(v === "s" ? "search" : "live-search").value.trim().toLowerCase();
   const count = k => k === "all" ? all.length : all.filter(r => r.verdict === k).length;
-  $(filtersId).innerHTML = ["all", "threat", "crack", "suspicious"].map(k => `<button data-f="${k}" data-v="${v}" class="${k === filter ? "on" : ""}">${NAMES[k]} <code>${count(k)}</code></button>`).join("");
+  $(filtersId).innerHTML = ["all", "threat", "crack", "suspicious"].map(k => `<button data-f="${k}" data-v="${v}" class="${k === filter ? "on" : ""}">${t(k)} <code>${count(k)}</code></button>`).join("");
   if (v === "s") {
-    $("summary").textContent = Object.entries(NAMES).map(([k, n]) => `${n}: ${count(k)}`).join(", ");
+    $("summary").textContent = VERDICTS.map(k => `${t(k)}: ${count(k)}`).join(", ");
     $("scan").classList.toggle("empty", !all.length && !$("start").dataset.busy);
   }
   const shown = all.filter(r => (filter === "all" || r.verdict === filter) && r.path.toLowerCase().includes(q));
   $(listId).innerHTML = shown.slice(0, 400).map(r => `<div class="row ${r.verdict} ${sel[v] === r.id ? "sel" : ""}" data-row="${r.id}" data-v="${v}" tabindex="0" title="${esc(r.path)}">
-    <code>${esc((r.name.split(".").pop() || "").slice(0, 4))}</code><b>${esc(r.name)}</b><small>${esc(r.source || r.publisher || SIGN[r.sign])}</small>
-    <code>${entropy(r) || ""}</code><span>${NAMES[r.verdict]} ${r.ratio}</span></div>`).join("")
-    + (shown.length > 400 ? `<p>Показаны первые 400 из ${shown.length}. Уточните поиск.</p>` : "");
+    <code>${esc((r.name.split(".").pop() || "").slice(0, 4))}</code><b>${esc(r.name)}</b><small>${esc(tr(r.source) || r.publisher || t(r.sign))}</small>
+    <code>${entropy(r) || ""}</code><span>${t(r.verdict)} ${r.ratio}</span></div>`).join("")
+    + (shown.length > 400 ? `<p>${t("first400", { n: shown.length })}</p>` : "");
   inspector(v);
 }
 
 function inspector(v) {
   const box = $(v === "s" ? "detail" : "live-detail"), r = views[v].rows[sel[v]];
-  if (!r) return void (box.innerHTML = "<p>Выберите файл в списке, чтобы увидеть детали</p>");
-  const e = entropy(r), a = ai[v + r.id], btn = (act, text) => `<button data-a="${act}" data-v="${v}" data-id="${r.id}">${text}</button>`;
-  const html = `<div class="insp-body"><b>${esc(r.name)}</b><div class="verdict ${r.verdict}">${NAMES[r.verdict]} <code>${r.ratio}</code></div>
-    ${copy("Путь", r.path)}${copy("SHA-256", r.sha)}
-    <p>${SIGN[r.sign]}${r.publisher ? ": " + esc(r.publisher) : ""}. ${esc(r.note)}</p>
-    ${r.source ? `<p>${esc(r.source)}</p>` : ""}
-    ${e ? `<small>Энтропия <code>${e}</code> из 8.0</small><div class="scale"><div style="width:${e * 12.5}%"></div></div>` : ""}
+  if (!r) return void (box.innerHTML = `<p>${t("select")}</p>`);
+  const e = entropy(r), a = ai[`${v}${r.id}:${lang}`], btn = (act, text) => `<button data-a="${act}" data-v="${v}" data-id="${r.id}">${text}</button>`;
+  const html = `<div class="insp-body"><b>${esc(r.name)}</b><div class="verdict ${r.verdict}">${t(r.verdict)} <code>${r.ratio}</code></div>
+    ${copy(t("path"), r.path)}${copy("SHA-256", r.sha)}
+    <p>${t(r.sign)}${r.publisher ? ": " + esc(r.publisher) : ""}. ${esc(tr(r.note))}</p>
+    ${r.source ? `<p>${esc(tr(r.source))}</p>` : ""}
+    ${e ? `<small>${t("entropy", { n: e })}</small><div class="scale"><div style="width:${e * 12.5}%"></div></div>` : ""}
     ${r.xray ? `<code>${esc(r.xray)}</code>` : ""}
-    ${r.inner ? "" : `<button class="ai-btn" data-ai="${r.id}" data-v="${v}" ${a?.busy ? "disabled" : ""}>${AI_ICON}${a?.busy ? "Анализирую…" : "Запустить ИИ-анализ"}</button>`}
+    ${r.inner ? "" : `<button class="ai-btn" data-ai="${r.id}" data-v="${v}" ${a?.busy ? "disabled" : ""}>${AI_ICON}${t(a?.busy ? "analyzing" : "runAi")}</button>`}
     ${a ? `<div class="ai-out">${md(a.text)}</div>` : ""}
-    </div><div class="bar insp-actions">${r.inner ? btn("vt", "Отчёт VT") : btn("explorer", "Открыть в папке") + btn("vt", "Отчёт VT") + btn("force", "Перепроверить") + btn("quarantine", "В карантин")}</div>`;
+    </div><div class="bar insp-actions">${r.inner ? btn("vt", t("vt")) : btn("explorer", t("explorer")) + btn("vt", t("vt")) + btn("force", t("force")) + btn("quarantine", t("toQuar"))}</div>`;
   const key = v + r.id, top = box.dataset.key === key ? box.querySelector(".insp-body")?.scrollTop || 0 : 0;
   if (box.dataset.html === html && box.firstElementChild?.tagName === "DIV") return; // не перерисовываем зря
   box.innerHTML = box.dataset.html = html;
@@ -80,9 +93,9 @@ async function telemetry() {
 
 window.dropped = async path => {
   document.body.classList.remove("drag");
-  if (!path) return toast("Не удалось получить путь к файлу");
+  if (!path) return toast(t("noPath"));
   document.querySelector('[data-tab="scan"]').click(); // результат виден на вкладке сканера
-  if (await api.drop(path)) fresh(path); else toast("Дождитесь конца текущей проверки");
+  if (await api.drop(path)) fresh(path); else toast(t("wait"));
 };
 ["dragover", "dragleave", "drop"].forEach(n => document.addEventListener(n, e => {
   e.preventDefault();
@@ -96,16 +109,16 @@ async function poll() {
     view.since = s.next;
     s.rows.forEach(r => view.rows[r.id] = r);
     const { phase, done, total, message } = s.status;
-    if (phase !== "idle") $(pre + "status").textContent = `${phase}: ${done} из ${total}. ${message}`;
-    else if (message) $(pre + "status").textContent = message;
+    const text = phase !== "idle" ? `${tr(phase)}: ${done} ${t("of")} ${total}. ${tr(message)}` : tr(message);
+    if (text) { $(pre + "status").removeAttribute("data-i18n"); $(pre + "status").textContent = text; }
     $(pre + "fill").style.width = total ? `${done / total * 100}%` : "0";
     const btn = $(live ? "live-start" : "start");
-    btn.textContent = s.busy ? "Остановить" : live ? "Запустить аудит системы" : "Сканировать";
+    btn.textContent = t(s.busy ? "stop" : live ? "audit" : "scan");
     btn.dataset.busy = s.busy ? "1" : "";
-    if (live) $("live-count").textContent = `Всего объектов: ${s.total}, отсеяно по подписям: ${s.signed}, отправлено в VT: ${s.sent}`;
+    if (live) $("live-count").textContent = t("counts", { t: s.total, s: s.signed, v: s.sent });
     eta(v, s.busy, done, total);
     if (s.rows.length) render(v);
-    if (!live && s.status.notice && s.status.notice !== noticed) toast(noticed = s.status.notice);
+    if (!live && s.status.notice && s.status.notice !== noticed) toast(noticed = s.status.notice); // toast сам переводит
   }
   setTimeout(poll, 700);
 }
@@ -122,15 +135,15 @@ function fresh(path) {
 
 async function contextMenu() {
   const state = await api.context_menu_state();
-  $("ctx-state").textContent = { on: "Статус: включено", off: "Статус: выключено", stale: "Статус: прописан старый путь, добавьте заново" }[state];
-  $("ctx").textContent = state === "on" ? "Удалить из контекстного меню" : "Добавить в контекстное меню Windows";
+  $("ctx-state").textContent = t("ctx_" + state);
+  $("ctx").textContent = t(state === "on" ? "ctxRemove" : "ctxAdd");
 }
 
 async function inspect(v, id) {
-  const key = v + id, req = ai[key] = { busy: true, text: "ИИ анализирует файл…" };
+  const asked = currentLang(), key = `${v}${id}:${asked}`, req = ai[key] = { busy: true, text: t("aiBusy") };
   render(v);
-  try { req.text = (await api.ai(id, v === "l")).text; }
-  catch { req.text = "Не удалось выполнить ИИ-разбор"; }
+    try { req.text = (await api.ai(id, v === "l", asked)).text; }
+  catch { req.text = t("aiFail"); }
   req.busy = false;
   if (ai[key] === req) render(v); // ответ от прошлого сканирования отбрасывается
 }
@@ -140,12 +153,23 @@ const clearAi = v => Object.keys(ai).forEach(k => k[0] === v && delete ai[k]);
 async function quarantine() {
   const list = await api.quarantined();
   $("qcount").textContent = list.length;
-  $("quar").innerHTML = list.map(p => `<div class="row"><div><b>${esc(p)}</b></div><button data-restore="${esc(p)}">Восстановить</button></div>`).join("") || "<p>Карантин пуст</p>";
+  $("quar").innerHTML = list.map(p => `<div class="row"><div><b>${esc(p)}</b></div><button data-restore="${esc(p)}">${t("restore")}</button></div>`).join("") || `<p>${t("quarEmpty")}</p>`;
 }
 
 function modal(html) {
   $("body").innerHTML = html;
   $("modal").showModal();
+}
+
+function applyLang(next) {
+  lang = next;
+  try { localStorage.setItem("lang", lang); } catch {}
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach(e => e.textContent = t(e.dataset.i18n));
+  document.querySelectorAll("[data-i18n-ph]").forEach(e => e.placeholder = t(e.dataset.i18nPh));
+  document.querySelectorAll("[data-lang]").forEach(b => { b.classList.toggle("on", b.dataset.lang === lang); b.setAttribute("aria-pressed", b.dataset.lang === lang); });
+  render(); render("l");
+  if (api) { contextMenu(); quarantine(); }
 }
 
 const lines = id => $(id).value.split("\n").map(x => x.trim()).filter(Boolean);
@@ -154,8 +178,10 @@ document.addEventListener("click", async e => {
   const row = e.target.closest("[data-row]");
   if (row && api) { sel[row.dataset.v] = +row.dataset.row; return render(row.dataset.v); }
   const b = e.target.closest("button");
-  if (!b || !api) return;
+  if (!b) return;
   const d = b.dataset;
+  if (d.lang) return applyLang(d.lang);
+  if (!api) return;
   if (d.win) api.window_control(d.win);
   else if (d.click) $(d.click).click();
   else if (d.tab) {
@@ -169,39 +195,48 @@ document.addEventListener("click", async e => {
   else if (b.id === "start") {
     if (d.busy) return api.stop();
     if (await api.start($("folder").value)) fresh($("folder").value);
-    else toast("Укажите существующую папку и дождитесь конца Live-аудита");
+    else toast(t("badFolder"));
   } else if (b.id === "installer") {
     const path = await api.pick_installer();
     if (!path) return;
     if (await api.start_installer(path)) fresh(path);
-    else toast("Дождитесь конца текущей проверки");
+    else toast(t("wait"));
   } else if (b.id === "ctx") {
     toast(await api.context_menu_toggle());
     contextMenu();
   } else if (b.id === "live-start") {
     if (d.busy) return api.live_stop();
     if (await api.live_start()) { delete sel.l; views.l = blank(); clearAi("l"); render("l"); }
-    else toast("Дождитесь конца сканирования");
+    else toast(t("waitScan"));
   } else if (b.id === "export") toast(await api.export());
   else if (b.id === "save") toast(await api.save_settings({ keys: lines("keys"), whitelist: lines("whitelist"), delay: Math.max(15, +$("delay").value || 15.5), api_base: $("api_base").value.trim(), groq_key: $("groq_key").value.trim(), groq_model: $("groq_model").value.trim() })), telemetry();
   else if (b.id === "update") {
     const u = await api.check_update();
-    modal(`<p>${esc(u.message)}</p>${u.tag ? `<button class="accent" data-dl="${esc(u.tag)}">Скачать .exe</button>` : ""}`);
-  } else if (d.dl) { b.textContent = "Скачивание…"; b.disabled = true; b.textContent = await api.download_update(d.dl); }
+    modal(`<p>${esc(tr(u.message))}</p>${u.tag ? `<button class="accent" data-dl="${esc(u.tag)}">${t("download")}</button>` : ""}`);
+  } else if (d.dl) { b.textContent = t("downloading"); b.disabled = true; b.textContent = tr(await api.download_update(d.dl)); }
   else if (b.id === "donate") {
     const x = await api.donate();
-    modal(`<img src="${x.qr}" alt="QR-код"><p>${esc(x.url)}</p><button data-copy="${esc(x.url)}">Копировать ссылку</button><button class="accent" id="donate-open">Открыть в браузере</button>`);
+    modal(`<img src="${x.qr}" alt="${t("qr")}"><p>${esc(x.url)}</p><button data-copy="${esc(x.url)}">${t("copyLink")}</button><button class="accent" id="donate-open">${t("open")}</button>`);
   } else if (b.id === "donate-open") await api.open_donate();
   else if (d.copy) {
     const t = document.createElement("textarea");
     t.value = d.copy; ($("modal").open ? $("modal") : document.body).append(t); t.select(); document.execCommand("copy"); t.remove();
-    if (!b.classList.contains("mini")) return void (b.textContent = "Скопировано");
+    if (!b.classList.contains("mini")) return void (b.textContent = t("copied"));
     b.classList.add("done");
     setTimeout(() => b.classList.remove("done"), 1400);
   }
 });
 $("search").addEventListener("input", () => render("s"));
 $("live-search").addEventListener("input", () => render("l"));
+
+applyLang(lang);
+
+document.querySelector(".titlebar").addEventListener("mousedown", e => {
+  if (e.button !== 0 || !api || e.target.closest("button, .lang-switch, [data-no-drag]")) return;
+  e.preventDefault();
+  e.stopImmediatePropagation(); // иначе параллельно сработает JS-перетаскивание pywebview
+  api.start_drag();
+});
 
 window.addEventListener("pywebviewready", async () => {
   api = window.pywebview.api;
@@ -215,6 +250,7 @@ window.addEventListener("pywebviewready", async () => {
   render();
   render("l");
   contextMenu();
+  quarantine();
   const target = await api.autostart();
   if (target) fresh(target);
   poll();

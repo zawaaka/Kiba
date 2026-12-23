@@ -6,7 +6,11 @@ header{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding-left:18
 header b{font-size:15px}
 header svg{width:18px;fill:none;stroke:var(--blue);stroke-width:1.5}
 header code{color:var(--dim);font-size:11px}
+.titlebar{user-select:none;-webkit-user-select:none}
 #pool{margin:auto}
+#lang{display:flex;margin-right:8px;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+header #lang button{width:34px;height:22px;padding:0;font-size:11px;color:var(--dim)}
+header #lang button.on{background:var(--blue);color:#fff}
 header button{border:0;border-radius:0;height:43px;width:44px;background:none}
 header [data-win=close]:hover{background:var(--threat);color:#fff}
 button,input,textarea,select{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:4px;padding:5px 11px}
@@ -16,7 +20,7 @@ button.accent{background:var(--blue);border-color:var(--blue);color:#fff;font-we
 nav{min-width:240px;display:flex;flex-direction:column;gap:2px;padding:8px;background:var(--side);border-right:1px solid var(--line);min-height:0;overflow:auto}
 nav button{display:flex;gap:10px;font-size:14px;align-items:center;flex:none;background:none;border:0;border-left:3px solid transparent;color:var(--dim);text-align:left;padding:10px 14px}
 nav button.on{border-left-color:var(--blue);background:#1c212b;color:var(--text)}
-nav span{flex:1}
+nav>span{flex:1}
 nav em,nav i{margin-left:auto;font-style:normal}
 nav i{width:7px;height:7px;border-radius:50%;background:var(--blue)}
 nav i[hidden]{display:none}
