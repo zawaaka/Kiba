@@ -22,13 +22,15 @@
 <!-- Put your screenshots into the screenshots/ folder and match the filenames below -->
 
 ### Main Scanner & File Inspector
-![Kiba Main Scanner](screenshots/main_scanner.png)
+<img width="999" height="317" alt="image" src="https://github.com/user-attachments/assets/0b6fab14-4492-4712-8a30-76d7d25b52f0" />
+
 
 ### Local PE X-Ray & AI Analyst
-![PE X-Ray & AI Inspector](screenshots/ai_inspector.png)
+<img width="658" height="476" alt="image" src="https://github.com/user-attachments/assets/36faa2b2-ff45-429f-a89b-9327873f38a0" />
+
 
 ### Live System & Startup Audit
-![Live System Audit](screenshots/live_audit.png)
+<img width="1005" height="389" alt="image" src="https://github.com/user-attachments/assets/a44dcd5b-810b-46a3-8cb6-eccd0ed2072d" />
 
 ## Features
 
