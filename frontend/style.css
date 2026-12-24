@@ -37,6 +37,9 @@ p,label,small{color:var(--dim)}
 .meta{justify-content:space-between;flex-wrap:nowrap}
 .meta p,.row b,.row small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #folder,#search,#live-search{flex:1;min-width:140px}
+#folder{text-overflow:ellipsis}
+#pick-multi{white-space:nowrap;padding-inline:8px}
+#root-filter{max-width:230px;text-overflow:ellipsis}
 .filters .on{background:var(--act);border-color:var(--blue)}
 .progress{height:4px;background:var(--line);overflow:hidden}
 #fill,#live-fill{height:100%;width:0;background:var(--blue) linear-gradient(90deg,transparent,#ffffff59,transparent) no-repeat;background-size:120px;transition:width .35s ease}

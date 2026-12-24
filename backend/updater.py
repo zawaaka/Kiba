@@ -2,8 +2,8 @@ import re
 from pathlib import Path
 import requests
 
-VERSION = "1.0.0"
-REPO = "Zawaaka/VT-Auditor"
+VERSION = "1.2.0"
+REPO = "Zawaaka/Kiba"
 
 
 def _num(v):
@@ -26,10 +26,10 @@ def check(repo):
 def download(repo, tag):
     if not re.fullmatch(r"v?\d+(\.\d+)*", tag):
         raise ValueError("Некорректный тег версии")
-    out = Path.home() / "Downloads" / f"VT-Auditor-{tag}.exe"
+    out = Path.home() / "Downloads" / f"Kiba-{tag}.exe"
     out.parent.mkdir(exist_ok=True)
     part = out.with_suffix(".part")
-    with requests.get(f"https://github.com/{repo}/releases/download/{tag}/VT-Auditor.exe", stream=True, timeout=30) as r:
+    with requests.get(f"https://github.com/{repo}/releases/download/{tag}/Kiba.exe", stream=True, timeout=30) as r:
         r.raise_for_status()
         with open(part, "wb") as f:
             for chunk in r.iter_content(1 << 20):

@@ -36,6 +36,22 @@ def has_mz(path):
         return f.read(2) == b"MZ"
 
 
+def unique_paths(target):
+    #Строка или список путей -> абсолютные пути без повторов, порядок сохраняется.
+    items = [] if target is None else ([target] if isinstance(target, (str, os.PathLike)) else target)
+
+    found = {}
+    for p in (os.path.abspath(x) for x in items if x):
+        found.setdefault(os.path.normcase(p), p)
+    return list(found.values())
+
+
+def root_labels(targets):
+    """Имя корневой папки или файла; при совпадении имён (и для корня диска) полный путь."""
+    names = [os.path.normcase(os.path.basename(os.path.normpath(t))) for t in targets]
+    return {t: os.path.basename(os.path.normpath(t)) if n and names.count(n) == 1 else t for t, n in zip(targets, names)}
+
+
 def local_check(path):
     name = os.path.basename(path).lower()
     if any(fnmatch(name, p) for p in ENGINE_FILES):
@@ -58,21 +74,30 @@ class Scanner:
         self.rows, self.log = [], []
         self.hints, self.need_vt = {}, set()  # по SHA-256
         self.sources, self.warnings, self.sent = {}, [], 0
+        self.roots = {}  # путь файла -> корневая папка
         self.status = {"phase": "idle", "done": 0, "total": 0, "message": ""}
 
     @property
     def busy(self):
         return bool(self.thread and self.thread.is_alive())
 
-    def start(self, folder, force_id=None, installer=False):
+    def start(self, target, force_id=None, installer=False):
         if self.busy:
             return False
         self.stop.clear()
         if force_id is None:
+            job, args = self._scan, (target,)
+            if isinstance(target, (list, tuple)):
+                job, args = self._batch, (unique_paths(target),)
+                if not args[0]:
+                    return False
+            elif installer:
+                job, args = self._batch, ([target], True)
             self.rows, self.log = [], []
             self.hints, self.need_vt = {}, set()
             self.sources, self.warnings, self.sent = {}, [], 0
-            self.thread = threading.Thread(target=self._installer if installer else self._scan, args=(folder,), daemon=True)
+            self.roots = {}
+            self.thread = threading.Thread(target=job, args=args, daemon=True)
         else:
             self.thread = threading.Thread(target=self._force, args=(self.rows[force_id],), daemon=True)
         self.thread.start()
@@ -83,8 +108,23 @@ class Scanner:
 
     def _push(self, row):
         # рентген не кэшируется в БД: он пересчитывается при каждом сканировании
-        self.db.put_file({k: v for k, v in row.items() if k not in ("xray", "inner")})
-        self.log.append(dict(row))
+        self.db.put_file({k: v for k, v in row.items() if k not in ("xray", "inner", "root", "excerpt", "size")})
+        self.log.append(self._public(row))
+
+    @staticmethod
+    def _public(row):
+        # выжимка нужна только ИИ-инспектору: в интерфейс её не отправляем
+        return {k: v for k, v in row.items() if k not in ("excerpt", "size")}
+
+    def _keep_excerpts(self):
+        """Пока временные файлы на месте, запоминаем то, что понадобится ИИ-инспектору."""
+        for row in self.rows:  # подписи из белого списка дают clean и сюда не попадают
+            if row["inner"] and row["verdict"] in ("threat", "suspicious", "crack", "notfound"):
+                try:
+                    row["size"] = os.path.getsize(row["path"])
+                    row["excerpt"] = ai_inspector.excerpt(row["path"], TEXT_EXTS)
+                except OSError:
+                    pass  # файл мог забрать антивирус
 
     def _client(self):
         s = self.db.settings()
@@ -168,42 +208,81 @@ class Scanner:
         except OSError:
             return path, False, 1
 
-    def _collect(self, folder):
-        if os.path.isfile(folder):
-            return [folder], 0
-        paths, skipped = [], 0
+    def _collect(self, target, owners=None):
+        paths, skipped = {}, 0  # ключ убирает повторы из вложенных друг в друга папок
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-            for path, take, failed in pool.map(self._sniff, self._walk(folder)):
-                skipped += failed
-                if take:
-                    paths.append(path)
-        return paths, skipped
+            for item in unique_paths(target):
+                if self.stop.is_set():
+                    break
+                if os.path.isfile(item):
+                    found = [(item, True, 0)]
+                else:
+                    found = pool.map(self._sniff, self._walk(item))
+                for path, take, failed in found:
+                    skipped += failed
+                    if take:
+                        path = paths.setdefault(os.path.normcase(path), path)
+                        if owners is not None:
+                            owners.setdefault(path, item)
+        return list(paths.values()), skipped
 
     def _scan(self, folder):
         self._progress("Поиск файлов", 0, 0)
-        self._process(*self._collect(folder))
+        owners = {}
+        paths, skipped = self._collect(folder, owners)
+        labels = root_labels(unique_paths(folder))
+        self.roots = {p: labels.get(owners.get(p), "") for p in paths}
+        self._process(paths, skipped)
 
-    def _installer(self, path):
-        work, name = None, os.path.basename(path)
+    def _batch(self, targets, forced=False):
+        """Один проход по всем объектам; инсталляторы из списка дополнительно распаковываются."""
+        works, notes = {}, []  # временная папка -> (что удалять, подпись инсталлятора)
         try:
-            self._progress("Распаковка", 0, 0, name)
-            kind = installer_unpacker.detect(path)
-            work = installer_unpacker.make_temp()
-            note = installer_unpacker.unpack(path, kind, work, self.stop)
-            inner, skipped = self._collect(work)
+            self._progress("Поиск файлов", 0, 0)
+            targets, owners = unique_paths(targets), {}
+            outer, skipped = self._collect(targets, owners)
+            labels = root_labels(targets)
+            self.roots = {p: labels[owners[p]] for p in outer}
+            inner = []
+            for path in targets:
+                if self.stop.is_set():
+                    break
+                if not os.path.isfile(path):
+                    continue
+                name = os.path.basename(path)
+                try:
+                    kind = installer_unpacker.detect(path)
+                    if not (kind or forced):
+                        continue
+                    self._progress("Распаковка", 0, 0, name)
+                    work = installer_unpacker.make_temp()
+                    # в пакете одноимённые setup.exe различаем по полному пути
+                    works[os.path.abspath(work)] = work, name if len(targets) == 1 else path
+                    notes.append(installer_unpacker.unpack(path, kind, work, self.stop))
+                    found, failed = self._collect(work)
+                    inner += found
+                    self.roots.update(dict.fromkeys(found, self.roots.get(path, labels[path])))
+                    skipped += failed
+                except OSError as e:
+                    if forced:
+                        raise
+                    self.warnings.append(f"{name} ({e.strerror or type(e).__name__})")
             self.sources = {p: INNER for p in inner}
-            self._process([path, *inner], skipped, note)
+            self._process([*outer, *inner], skipped, ". ".join(dict.fromkeys(filter(None, notes))))
         except OSError as e:
             self._progress("idle", 1, 1, f"Не удалось разобрать инсталлятор: {e.strerror or type(e).__name__}")
         finally:
-            if work:
-                removed = installer_unpacker.cleanup(work)
-                for row in self.rows:  # временных файлов больше нет: показываем путь внутри инсталлятора
-                    if row["inner"]:
-                        row["path"] = f"{name} › {os.path.relpath(row['path'], work)}"
-                        self.log.append(dict(row))
-                if not removed:
-                    self.status["message"] += f". Не удалось удалить временную папку {work}"
+            self._keep_excerpts()
+            failed = [work for work, _ in works.values() if not installer_unpacker.cleanup(work)]
+            for row in self.rows:  # временных файлов больше нет: показываем путь внутри инсталлятора
+                if row["inner"]:
+                    for root, (_, label) in works.items():
+                        if row["path"].startswith(os.path.join(root, "")):
+                            row["path"] = f"{label} › {os.path.relpath(row['path'], root)}"
+                            self.log.append(self._public(row))
+                            break
+            if failed:
+                self.status["message"] += f". Не удалось удалить временную папку {', '.join(map(str, failed))}"
 
     def _inspect_file(self, path, whitelist):
         info = {"sha": "", "sign": "unknown", "publisher": "", "error": "", "trusted": False, "need_vt": False, "hint": None}
@@ -234,7 +313,7 @@ class Scanner:
                 if self.stop.is_set():
                     break
                 self._progress("Хэши и подписи", i, len(paths), os.path.basename(path))
-                row = {"id": len(self.rows), "path": path, "name": os.path.basename(path), "source": self.sources.get(path, ""), "sha": info["sha"], "sign": info["sign"],
+                row = {"id": len(self.rows), "path": path, "name": os.path.basename(path), "source": self.sources.get(path, ""), "root": self.roots.get(path, ""), "sha": info["sha"], "sign": info["sign"],
                        "publisher": info["publisher"], "verdict": "unchecked", "ratio": "", "note": info["error"] or "Ожидает VirusTotal", "xray": "", "inner": self.sources.get(path) == INNER}
                 self.rows.append(row)
                 sha, hint = row["sha"], info["hint"]

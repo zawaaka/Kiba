@@ -86,7 +86,7 @@ class LiveAudit(Scanner):
             for path in paths_from(row[8]):
                 self._add(path, f"Планировщик задач ({row[1].lstrip(chr(92))})")
 
-    def _collect(self, _):
+    def _collect(self, target, owners=None):
         self.found, self.warnings = {}, []
         steps = (("процессы", self._processes), ("реестр", self._registry),
                  ("папки автозагрузки", self._startup), ("планировщик", self._tasks))
@@ -104,4 +104,7 @@ class LiveAudit(Scanner):
             if pids:
                 other.insert(0, f'Процесс (PID {", ".join(pids[:5])}{"…" if len(pids) > 5 else ""})')
             self.sources[path] = "; ".join(other)
-        return [p for p, _ in self.found.values()], 0
+        paths = [p for p, _ in self.found.values()]
+        if owners is not None:
+            owners.update(dict.fromkeys(paths, target))
+        return paths, 0

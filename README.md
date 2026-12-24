@@ -19,16 +19,18 @@
 
 ## Скриншоты
 
-<!-- Вставь свои скриншоты в папку screenshots/ и раскомментируй или замени имена файлов ниже -->
 
 ### Главный экран и инспектор файлов
-![Главный экран Kiba](screenshots/main_scanner.png)
+<img width="944" height="594" alt="image" src="https://github.com/user-attachments/assets/954ab8de-8f5d-4e31-9183-b7c17eb98a27" />
+
 
 ### Локальный PE-Рентген и ИИ-аналитик
-![PE-Рентген и ИИ-анализ](screenshots/ai_inspector.png)
+<img width="676" height="619" alt="image" src="https://github.com/user-attachments/assets/af192ce4-6cce-4220-91b9-0407b3261035" />
+
 
 ### Live-аудит процессов и автозагрузки
-![Live-аудит системы](screenshots/live_audit.png)
+<img width="982" height="715" alt="image" src="https://github.com/user-attachments/assets/01e7231b-d48c-4304-8e21-d7cf53f79671" />
+
 
 ## Возможности
 

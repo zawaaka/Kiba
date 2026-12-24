@@ -2,7 +2,7 @@
 import ctypes, sys, winreg
 from pathlib import Path
 
-LABEL = "Проверить через VT-Auditor"
+LABEL = "Проверить через Kiba"
 CLASSES = ("*", "Directory", "exefile", "Msi.Package")
 KEYS = tuple(rf"Software\Classes\{c}\shell\VTAuditor" for c in CLASSES)
 

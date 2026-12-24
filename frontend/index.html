@@ -2,7 +2,7 @@
 <html lang="ru"><head><meta charset="utf-8"><title>Kiba</title><link rel="stylesheet" href="style.css"></head>
 <body>
 <header class="titlebar pywebview-drag-region">
-  <svg viewBox="0 0 16 16"><path d="M8 1l6 2v5c0 3.5-3 6-6 7-3-1-6-3.500-6-7V3z"/></svg><b>KIBA</b><code>v1.1.0</code>
+  <svg viewBox="0 0 16 16"><path d="M8 1l6 2v5c0 3.5-3 6-6 7-3-1-6-3.500-6-7V3z"/></svg><b>KIBA</b><code>v1.2.0</code>
   <code id="pool"></code>
   <span id="lang" class="lang-switch"><button data-lang="ru">RU</button><button data-lang="en">EN</button></span>
   <div><button data-win="min">—</button><button data-win="max">□</button><button data-win="close">✕</button></div>
@@ -19,10 +19,10 @@
 </nav>
 <main>
   <section id="scan" class="on">
-    <div class="bar"><input id="folder" placeholder="Папка с играми или софтом" data-i18n-ph="folder"><button id="pick" data-i18n="pick">Выбрать</button><button id="installer" data-i18n="installer">Инсталлятор</button><button id="start" class="accent" data-i18n="scan">Сканировать</button></div>
+    <div class="bar"><input id="folder" placeholder="Папки или файлы с играми и софтом" data-i18n-ph="folder"><button id="pick" data-i18n="pick">Выбрать</button><button id="pick-multi" data-i18n="multi">Несколько папок</button><button id="installer" data-i18n="installer">Инсталлятор</button><button id="start" class="accent" data-i18n="scan">Сканировать</button></div>
     <div class="progress"><div id="fill"></div></div>
     <div class="meta"><p id="status" data-i18n="status">Выберите папку и запустите сканирование</p><code id="eta"></code></div>
-    <div class="bar"><div id="filters" class="filters"></div><input id="search" placeholder="Поиск по имени или пути" data-i18n-ph="search"></div>
+    <div class="bar"><div id="filters" class="filters"><div id="verdicts" class="filters"></div><select id="root-filter" hidden></select></div><input id="search" placeholder="Поиск по имени или пути" data-i18n-ph="search"></div>
     <div id="hero"><h2 data-i18n="drop">Перетащите папку или файл сюда</h2><div class="bar"><button data-click="pick" class="accent" data-i18n="pickFolder">Выбрать папку</button><button data-click="installer" data-i18n="checkInstaller">Проверить инсталлятор</button></div><p data-i18n="engines">WinTrust, PE-Xray, эвристика скриптов, VirusTotal</p></div>
     <div class="split"><div id="list" class="list"></div><aside id="detail"></aside></div>
   </section>

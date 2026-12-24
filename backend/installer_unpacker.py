@@ -114,7 +114,7 @@ def _run(cmd, out, stop):
         return problem
     if tree_size(out) > LIMIT:
         return "Распаковано больше 500 МБ"
-    return "" if proc.returncode == 0 else f"Распаковщик вернул код {proc.returncode}, часть файлов могла не извлечься"
+    return "" if proc.returncode in (0, 1) else f"Распаковщик вернул код {proc.returncode}, часть файлов могла не извлечься"
 
 
 def _7z(tool, path, out, stop, target=None, only=()):
@@ -145,7 +145,8 @@ def unpack(path, kind, out, stop):
     path = os.path.abspath(path)
     if kind not in ("msi", "nsis", "inno", "archive"):
         return "Тип инсталлятора не распознан, проверен только сам файл"
-    innounp = find_tool("innounp.exe", [str(app_dir())]) if kind == "inno" else None
+    bins = [str(app_dir()), *( [sys._MEIPASS] if getattr(sys, "_MEIPASS", None) else [] )]
+    innounp = find_tool("innounp.exe", bins) if kind == "inno" else None
     if innounp:
         note = _run([innounp, "-x", "-y", "-b", f"-d{out}", path, *CODE_MASKS], out, stop)
     else:

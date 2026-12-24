@@ -19,7 +19,7 @@ class Api:
         self._scan = Scanner(self._db)
         self._live = LiveAudit(self._db)
         self._window = None
-        self._target = ""  # путь из аргумента запуска
+        self._target = []  # пути из аргументов запуска
         self._max = False
 
     def window_control(self, cmd):
@@ -59,7 +59,11 @@ class Api:
     def telemetry(self):
         return {"sevenzip": bool(installer_unpacker.find_7z())}
 
-    def drop(self, path):
+    def drop(self, paths):
+        paths = [paths] if isinstance(paths, str) else paths
+        if len(paths) != 1:
+            return self.start(paths)
+        path = paths[0]
         if os.path.isfile(path) and installer_unpacker.detect(path):
             return self.start_installer(path)
         return self.start(path)
@@ -68,20 +72,32 @@ class Api:
         r = self._window.create_file_dialog(webview.FOLDER_DIALOG)
         return r[0] if r else ""
 
-    def start(self, folder):
-        return os.path.exists(folder) and not self._live.busy and self._scan.start(folder)
+    def pick_folders(self):
+        r = self._window.create_file_dialog(webview.FOLDER_DIALOG, allow_multiple=True)
+        return list(r or [])
+
+    def start(self, target):
+        paths = target if isinstance(target, list) else [target]
+        return bool(paths) and all(map(os.path.exists, paths)) and not self._live.busy and self._scan.start(target)
 
     def pick_installer(self):
-        r = self._window.create_file_dialog(webview.OPEN_DIALOG, file_types=("Инсталляторы и архивы (*.exe;*.msi;*.cab;*.7z;*.zip)",))
-        return r[0] if r else ""
+        r = self._window.create_file_dialog(webview.OPEN_DIALOG, allow_multiple=True, file_types=("Инсталляторы и архивы (*.exe;*.msi;*.cab;*.7z;*.zip)",))
+        return list(r or [])
 
     def start_installer(self, path):
+        if isinstance(path, list):
+            if len(path) != 1:
+                return self.start(path)
+            path = path[0]
         return os.path.isfile(path) and not self._live.busy and self._scan.start(path, installer=True)
 
     def autostart(self):
-        target, self._target = self._target, ""
-        if not target:
+        targets, self._target = self._target, []
+        if not targets:
             return None
+        if len(targets) > 1:
+            return targets if self.start(targets) else None
+        target = targets[0]
         try:
             installer = os.path.isfile(target) and installer_unpacker.detect(target)
         except OSError:
@@ -215,19 +231,20 @@ def bind_drop(window):
         files = e.get("dataTransfer", {}).get("files") or []
         if files:
             # None, если WebView2 не передал путь: интерфейс покажет сообщение
-            window.evaluate_js(f"dropped({json.dumps(files[0].get('pywebviewFullPath'))})")
+            paths = [f.get("pywebviewFullPath") for f in files]
+            window.evaluate_js(f"dropped({json.dumps(paths if all(paths) else None)})")
 
     window.dom.document.events.drop += DOMEventHandler(on_drop, True, True)
 
 
 if __name__ == "__main__":
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-    target = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 and os.path.exists(sys.argv[1]) else ""
+    targets = [os.path.abspath(a) for a in sys.argv[1:] if os.path.exists(a)]
     # из Проводника рабочая папка чужая: возвращаемся в свою
     os.chdir(installer_unpacker.app_dir())
     installer_unpacker.cleanup_stale()
     api = Api()
-    api._target = target
+    api._target = targets
     api._window = webview.create_window("Kiba", str(base / "frontend" / "index.html"), js_api=api,
                                         width=1240, height=800, frameless=True, easy_drag=False, resizable=True, min_size=(860, 560), background_color="#0e0e11")
     api._window.events.shown += lambda: enable_resize(api._window)
